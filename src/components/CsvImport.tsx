@@ -11,6 +11,7 @@ import {
   HelpCircle,
 } from "lucide-react";
 import { Transaction } from "../types";
+import { exportDatabaseToExcel } from "../utils/exportExcel";
 
 export function CsvImport() {
   const { state, importTransactionsSmart } = useStore();
@@ -66,6 +67,17 @@ export function CsvImport() {
       setTimeout(() => setSuccess(null), 4000);
     } catch (err: any) {
       setError(`Erreur lors de l'exportation : ${err.message}`);
+    }
+  };
+
+  const handleExportExcel = () => {
+    try {
+      setError(null);
+      const filename = exportDatabaseToExcel(state);
+      setSuccess(`Export Excel complet réussi (${filename}) !`);
+      setTimeout(() => setSuccess(null), 5000);
+    } catch (err: any) {
+      setError(`Erreur lors de l'exportation Excel : ${err.message}`);
     }
   };
 
@@ -196,12 +208,11 @@ export function CsvImport() {
     <div className="bg-white p-6 rounded-lg shadow-sm border border-gray-200">
       <h3 className="text-lg font-medium text-gray-900 mb-4 border-b pb-2 flex items-center gap-2">
         <FileSpreadsheet className="w-5 h-5 text-green-600" />
-        Import / Export CSV
+        Import / Export Excel & CSV
       </h3>
       <p className="text-sm text-gray-600 mb-6">
-        Exportez vos réservations au format CSV pour les utiliser dans un
-        tableur (Excel, Google Sheets), ou importez un fichier CSV contenant vos
-        données.
+        Exportez toute votre base au format Excel multi-onglets (.xlsx),
+        téléchargez vos réservations en CSV ou importez un fichier CSV.
       </p>
 
       {error && (
@@ -220,24 +231,33 @@ export function CsvImport() {
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         {/* Export Section */}
-        <div className="border border-gray-200 rounded-lg p-5 flex flex-col justify-between bg-gray-50">
+        <div className="border border-gray-200 rounded-lg p-5 flex flex-col justify-between bg-gray-50 gap-4">
           <div>
             <h4 className="font-semibold text-gray-800 mb-2">
-              Exporter en CSV
+              Exporter vos données
             </h4>
-            <p className="text-xs text-gray-600 mb-4">
-              Générez un fichier CSV contenant toutes vos réservations
-              actuelles. Idéal pour faire vos propres tableaux de bord ou
-              sauvegardes.
+            <p className="text-xs text-gray-600 mb-3">
+              Le fichier <strong>Excel (.xlsx)</strong> regroupe toute votre
+              base dans 6 onglets : Réservations, Synthèse Annuelle, Revenus
+              Mensuels, Coûts Maison, Paramètres Fiscaux et Plateformes.
             </p>
           </div>
-          <button
-            onClick={handleExportCsv}
-            className="w-full flex justify-center items-center bg-white border border-gray-300 hover:bg-gray-50 text-gray-700 font-medium py-2 px-4 rounded-md shadow-sm transition-colors"
-          >
-            <Download className="w-4 h-4 mr-2" />
-            Télécharger le CSV
-          </button>
+          <div className="space-y-2.5">
+            <button
+              onClick={handleExportExcel}
+              className="w-full flex justify-center items-center bg-emerald-600 hover:bg-emerald-700 text-white font-medium py-2 px-4 rounded-md shadow-sm transition-colors cursor-pointer"
+            >
+              <FileSpreadsheet className="w-4 h-4 mr-2" />
+              Télécharger Excel complet (.xlsx)
+            </button>
+            <button
+              onClick={handleExportCsv}
+              className="w-full flex justify-center items-center bg-white border border-gray-300 hover:bg-gray-50 text-gray-700 font-medium py-2 px-4 rounded-md shadow-sm transition-colors cursor-pointer"
+            >
+              <Download className="w-4 h-4 mr-2" />
+              Télécharger le CSV (réservations)
+            </button>
+          </div>
         </div>
 
         {/* Import Section */}

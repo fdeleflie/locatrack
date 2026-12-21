@@ -17,12 +17,18 @@ import {
   AreaChart,
   Area,
 } from "recharts";
-import { Clock, Info, ArrowUpRight, ArrowDownRight } from "lucide-react";
+import { Clock, Info, ArrowUpRight, ArrowDownRight, ChevronRight } from "lucide-react";
+import { HouseCostModal } from "./HouseCostModal";
+import { KpiDetailModal, KpiModalType } from "./KpiDetailModal";
 
 export function Dashboard() {
   const { state } = useStore();
   const [selectedYear, setSelectedYear] = useState(
     new Date().getFullYear().toString(),
+  );
+  const [showHouseCostModal, setShowHouseCostModal] = useState(false);
+  const [activeKpiModal, setActiveKpiModal] = useState<KpiModalType | null>(
+    null,
   );
 
   const years = useMemo(() => {
@@ -173,6 +179,8 @@ export function Dashboard() {
 
     const currentYearNum = new Date().getFullYear();
     let occupancyRate = 0;
+    let occupancyNights = nights;
+    let occupancyDays = daysInYear;
     
     if (yearNum >= currentYearNum) {
       const startOfYear = new Date(yearNum, 0, 1);
@@ -186,6 +194,8 @@ export function Dashboard() {
         (d) => d.date.startsWith(selectedYear) && d.date <= todayStr
       ).length;
       
+      occupancyNights = nightsToDate;
+      occupancyDays = daysElapsed;
       occupancyRate = (nightsToDate / daysElapsed) * 100;
     } else {
       occupancyRate = (nights / Math.max(1, daysInYear)) * 100;
@@ -199,6 +209,9 @@ export function Dashboard() {
       netNet,
       platformStats,
       occupancyRate,
+      occupancyNights,
+      occupancyDays,
+      daysInYear,
       gainNet,
       gainNetPercent,
       yearDays,
@@ -207,6 +220,8 @@ export function Dashboard() {
         variableCharges,
         fixedCharges,
         blackGross,
+        declaredGross,
+        taxesConfig: currentYearTaxes,
       },
     };
   }, [distributedDays, selectedYear, state.settings]);
@@ -518,10 +533,20 @@ export function Dashboard() {
           occupancyRate = (nights / Math.max(1, daysInYear)) * 100;
         }
 
+        const fiscalGross = yDays.reduce(
+          (acc, curr) => acc + curr.fiscalAmount,
+          0,
+        );
+
         return {
           year: y,
           net: Math.round(net),
           gross: Math.round(gross),
+          nights,
+          estimatedTaxes: Math.round(estimatedTaxes),
+          variableCharges: Math.round(variableCharges),
+          fixedCharges: Math.round(fixedCharges),
+          fiscalGross: Math.round(fiscalGross),
           occupancyRate: Number(occupancyRate.toFixed(2)),
           netPerNight: nights > 0 ? Number((net / nights).toFixed(2)) : 0,
         };
@@ -765,45 +790,89 @@ export function Dashboard() {
 
       {/* Main Stats Grid */}
       <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-6 gap-4">
-        <div className="bg-white p-4 rounded-lg shadow-sm border border-gray-200 lg:col-span-1">
-          <p className="text-sm font-medium text-gray-500">Revenus Brut</p>
+        <button
+          type="button"
+          onClick={() => setActiveKpiModal("gross")}
+          className="bg-white p-4 rounded-lg shadow-sm border border-gray-200 lg:col-span-1 text-left w-full hover:border-gray-400 hover:shadow-md transition-all cursor-pointer group focus:outline-none focus:ring-2 focus:ring-gray-400"
+        >
+          <div className="flex items-center justify-between">
+            <p className="text-sm font-medium text-gray-500">Revenus Brut</p>
+            <ChevronRight className="w-4 h-4 text-gray-400 group-hover:text-gray-700 transition-colors" />
+          </div>
           <p className="mt-2 text-2xl font-bold text-gray-900">
             {Math.round(yearData.gross).toLocaleString()} €
           </p>
-        </div>
-        <div className="bg-white p-4 rounded-lg shadow-sm border border-gray-200 lg:col-span-1">
-          <p className="text-sm font-medium text-gray-500">Revenus Net</p>
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveKpiModal("net")}
+          className="bg-white p-4 rounded-lg shadow-sm border border-gray-200 lg:col-span-1 text-left w-full hover:border-green-300 hover:shadow-md transition-all cursor-pointer group focus:outline-none focus:ring-2 focus:ring-green-400"
+        >
+          <div className="flex items-center justify-between">
+            <p className="text-sm font-medium text-gray-500">Revenus Net</p>
+            <ChevronRight className="w-4 h-4 text-gray-400 group-hover:text-green-600 transition-colors" />
+          </div>
           <p className="mt-2 text-2xl font-bold text-green-600">
             {Math.round(yearData.net).toLocaleString()} €
           </p>
-        </div>
-        <div className="bg-white p-4 rounded-lg shadow-sm border border-gray-200 lg:col-span-1">
-          <p className="text-sm font-medium text-gray-500">Taux d'occupation {isPastYear ? '' : '(à date)'}</p>
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveKpiModal("occupancy")}
+          className="bg-white p-4 rounded-lg shadow-sm border border-gray-200 lg:col-span-1 text-left w-full hover:border-blue-300 hover:shadow-md transition-all cursor-pointer group focus:outline-none focus:ring-2 focus:ring-blue-400"
+        >
+          <div className="flex items-center justify-between gap-1">
+            <p className="text-sm font-medium text-gray-500">
+              Taux d'occupation {isPastYear ? "" : "(à date)"}
+            </p>
+            <ChevronRight className="w-4 h-4 text-gray-400 group-hover:text-blue-600 transition-colors shrink-0" />
+          </div>
           <p className="mt-2 text-2xl font-bold text-blue-600">
             {yearData.occupancyRate.toFixed(2)} %
           </p>
-        </div>
-        <div className="bg-white p-4 rounded-lg shadow-sm border border-gray-200 lg:col-span-1">
-          <p className="text-sm font-medium text-gray-500">Nb nuits total</p>
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveKpiModal("nights")}
+          className="bg-white p-4 rounded-lg shadow-sm border border-gray-200 lg:col-span-1 text-left w-full hover:border-indigo-300 hover:shadow-md transition-all cursor-pointer group focus:outline-none focus:ring-2 focus:ring-indigo-400"
+        >
+          <div className="flex items-center justify-between">
+            <p className="text-sm font-medium text-gray-500">Nb nuits total</p>
+            <ChevronRight className="w-4 h-4 text-gray-400 group-hover:text-indigo-600 transition-colors" />
+          </div>
           <p className="mt-2 text-2xl font-bold text-gray-900">
             {yearData.nights}
           </p>
-        </div>
-        <div className="bg-white p-4 rounded-lg shadow-sm border border-gray-200 lg:col-span-1">
-          <p className="text-sm font-medium text-gray-500">
-            Total Net (Global)
-          </p>
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveKpiModal("totalNet")}
+          className="bg-white p-4 rounded-lg shadow-sm border border-gray-200 lg:col-span-1 text-left w-full hover:border-emerald-300 hover:shadow-md transition-all cursor-pointer group focus:outline-none focus:ring-2 focus:ring-emerald-400"
+        >
+          <div className="flex items-center justify-between gap-1">
+            <p className="text-sm font-medium text-gray-500">
+              Total Net (Global)
+            </p>
+            <ChevronRight className="w-4 h-4 text-gray-400 group-hover:text-emerald-700 transition-colors shrink-0" />
+          </div>
           <p className="mt-2 text-2xl font-bold text-emerald-700">
             {totalNetAllYears.toLocaleString()} €
           </p>
-        </div>
-        <div className="bg-white p-4 rounded-lg shadow-sm border border-gray-200 lg:col-span-1">
-          <p className="text-sm font-medium text-gray-500">Coût Maison</p>
+        </button>
+        <button
+          type="button"
+          onClick={() => setShowHouseCostModal(true)}
+          className="bg-white p-4 rounded-lg shadow-sm border border-gray-200 lg:col-span-1 text-left w-full hover:border-amber-300 hover:shadow-md transition-all cursor-pointer group focus:outline-none focus:ring-2 focus:ring-amber-400"
+        >
+          <div className="flex items-center justify-between">
+            <p className="text-sm font-medium text-gray-500">Coût Maison</p>
+            <ChevronRight className="w-4 h-4 text-gray-400 group-hover:text-amber-600 transition-colors" />
+          </div>
           <p className="mt-2 text-2xl font-bold text-amber-600">
             {remainingInvestment > 0 ? remainingInvestment.toLocaleString() : 0}{" "}
             €
           </p>
-        </div>
+        </button>
       </div>
 
       {/* Comparatif à date section */}
@@ -1687,6 +1756,37 @@ export function Dashboard() {
           </table>
         </div>
       </div>
+
+      {showHouseCostModal && (
+        <HouseCostModal
+          onClose={() => setShowHouseCostModal(false)}
+          houseCosts={state.settings.houseCosts || []}
+          yearlyData={yearlyChartData}
+          totalInvestment={totalInvestment}
+          totalNetAllYears={totalNetAllYears}
+          remainingInvestment={remainingInvestment}
+          currentYearStr={currentYearStr}
+        />
+      )}
+
+      {activeKpiModal && (
+        <KpiDetailModal
+          type={activeKpiModal}
+          onClose={() => setActiveKpiModal(null)}
+          selectedYear={selectedYear}
+          currentYearStr={currentYearStr}
+          isPastYear={isPastYear}
+          months={months}
+          platforms={state.settings.platforms}
+          platformColors={state.settings.platformColors}
+          platformExcludeFiscal={state.settings.platformExcludeFiscal}
+          yearData={yearData}
+          yearDataToDate={yearDataToDate}
+          projectedYearData={projectedYearData}
+          yearlyChartData={yearlyChartData}
+          totalNetAllYears={totalNetAllYears}
+        />
+      )}
     </div>
   );
 }
